@@ -1,0 +1,2062 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="メモ帳">
+<meta name="theme-color" content="#4a90d9">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon.png">
+<title>メモ帳</title>
+<style>
+  :root {
+    --bg: #f3f2f1;
+    --panel-bg: #ffffff;
+    --border: #e1dfdd;
+    --accent: #217346;
+    --accent-light: #e6f2ea;
+    --text: #333333;
+    --text-light: #888888;
+    --danger: #d13438;
+    --folder: #f0ad4e;
+    --ribbon-bg: #f3f2f1;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+  html, body {
+    height: 100%;
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overscroll-behavior: none;
+  }
+  #app {
+    display: flex;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  /* ===== サイドバー ===== */
+  #sidebar {
+    width: 280px;
+    min-width: 280px;
+    background: var(--panel-bg);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+  }
+  #sidebar-header {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  #header-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+  #sidebar-header h1 {
+    font-size: 18px;
+    margin: 0;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #folder-back-btn {
+    background: none;
+    border: none;
+    color: var(--accent);
+    font-size: 18px;
+    cursor: pointer;
+    padding: 4px 4px 4px 0;
+    flex-shrink: 0;
+    display: none;
+  }
+  #header-actions { display: flex; gap: 6px; flex-shrink: 0; align-items: center; }
+  .icon-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .icon-btn.secondary {
+    background: var(--folder);
+    font-size: 16px;
+  }
+  .icon-btn.active-mode {
+    background: var(--danger);
+  }
+  .icon-btn:active { opacity: 0.8; }
+  #reorder-done-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 16px;
+    padding: 8px 14px;
+    font-size: 14px;
+    cursor: pointer;
+    display: none;
+  }
+
+  #search-box {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  #search-box input {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 14px;
+    background: var(--bg);
+  }
+
+  #note-list {
+    flex: 1;
+    overflow-y: auto;
+  }
+  .list-item {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    border-left: 4px solid transparent;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: relative;
+    background: var(--panel-bg);
+  }
+  .list-item:hover, .list-item.active {
+    background: #eef4fb;
+  }
+  .list-item.dragging {
+    opacity: 0.4;
+  }
+  .list-item.drag-over-top {
+    box-shadow: inset 0 3px 0 0 var(--accent);
+  }
+  .list-item.drag-over-bottom {
+    box-shadow: inset 0 -3px 0 0 var(--accent);
+  }
+  .list-item .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .list-item .icon {
+    flex-shrink: 0;
+    font-size: 16px;
+  }
+  .list-item .icon.folder-icon { color: var(--folder); }
+  .list-item .title {
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1;
+  }
+  .list-item .preview {
+    font-size: 13px;
+    color: var(--text-light);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-left: 24px;
+  }
+  .list-item .meta {
+    font-size: 11px;
+    color: var(--text-light);
+    padding-left: 24px;
+  }
+  .list-item .count {
+    font-size: 12px;
+    color: var(--text-light);
+    flex-shrink: 0;
+  }
+  .drag-handle {
+    flex-shrink: 0;
+    font-size: 18px;
+    color: var(--text-light);
+    cursor: grab;
+    padding: 0 4px;
+    display: none;
+  }
+  body.reorder-mode .drag-handle {
+    display: inline-flex;
+  }
+  body.reorder-mode .list-item {
+    cursor: grab;
+  }
+  #empty-msg {
+    padding: 30px 16px;
+    text-align: center;
+    color: var(--text-light);
+    font-size: 14px;
+  }
+
+  /* ===== エディタ ===== */
+  #editor {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel-bg);
+  }
+  #editor-toolbar {
+    display: flex;
+    flex-direction: column;
+    border-bottom: 1px solid var(--border);
+    background: var(--ribbon-bg);
+  }
+  #toolbar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  #ribbon {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 8px 12px;
+    overflow-x: auto;
+  }
+  .ribbon-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 0 10px;
+    border-right: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .ribbon-group:last-child { border-right: none; }
+  .ribbon-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .ribbon-label {
+    font-size: 10px;
+    color: var(--text-light);
+    margin-top: 2px;
+  }
+  .ribbon-btn {
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    width: 30px;
+    height: 30px;
+    cursor: pointer;
+    padding: 0;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text);
+  }
+  .ribbon-btn:hover {
+    background: var(--accent-light);
+    border-color: var(--border);
+  }
+  .ribbon-btn:active, .ribbon-btn.active-toggle {
+    background: var(--accent-light);
+    border-color: var(--accent);
+  }
+  .ribbon-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .ribbon-btn:disabled:hover {
+    background: none;
+    border-color: transparent;
+  }
+  .ribbon-btn.large {
+    width: auto;
+    height: 46px;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+  .ribbon-btn.large .ribbon-icon {
+    font-size: 18px;
+  }
+  #font-size-select {
+    width: 56px;
+    height: 30px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--panel-bg);
+    font-size: 13px;
+    text-align: center;
+    color: var(--text);
+  }
+  #color-btn {
+    position: relative;
+  }
+  #color-btn::after {
+    content: '';
+    position: absolute;
+    bottom: 4px;
+    left: 6px;
+    right: 6px;
+    height: 3px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #d13438, #217346, #2b579a, #f0ad4e);
+  }
+  #back-btn {
+    display: none;
+    background: none;
+    border: none;
+    color: var(--accent);
+    font-size: 16px;
+    cursor: pointer;
+    padding: 4px 8px;
+  }
+  #updated-at {
+    font-size: 12px;
+    color: var(--text-light);
+  }
+  #delete-btn {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--danger);
+    font-size: 13px;
+    cursor: pointer;
+    padding: 6px 12px;
+  }
+  #highlight-btn .swatch {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    background: #fff59d;
+  }
+  #content-input {
+    flex: 1;
+    border: none;
+    outline: none;
+    overflow-y: auto;
+    font-size: 16px;
+    line-height: 1.6;
+    padding: 16px 20px 20px;
+    background: transparent;
+    font-family: inherit;
+    -webkit-user-select: text;
+    user-select: text;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+  #content-input:empty::before {
+    content: attr(data-placeholder);
+    color: var(--text-light);
+    pointer-events: none;
+  }
+  #content-input mark {
+    border-radius: 2px;
+    padding: 0 1px;
+  }
+  #content-input u {
+    text-decoration-thickness: 2px;
+  }
+  #content-input .cell-border {
+    display: inline-block;
+    border: 1px solid transparent;
+    padding: 0 4px;
+    margin: 0 1px;
+    line-height: 1.6;
+  }
+  #content-input .cell-border:empty,
+  #content-input .cell-border.cb-empty {
+    min-width: 2.5em;
+    min-height: 1.4em;
+  }
+  #content-input .cb-top { border-top-color: var(--text); }
+  #content-input .cb-bottom { border-bottom-color: var(--text); }
+  #content-input .cb-left { border-left-color: var(--text); }
+  #content-input .cb-right { border-right-color: var(--text); }
+  /* ===== 埋め込みメディア ===== */
+  .embed-block {
+    display: block;
+    margin: 8px 0;
+    max-width: 100%;
+  }
+  .embed-image {
+    max-width: 100%;
+    max-height: 400px;
+    border-radius: 8px;
+    display: block;
+    cursor: pointer;
+  }
+  .embed-video {
+    max-width: 100%;
+    max-height: 400px;
+    border-radius: 8px;
+    display: block;
+    background: #000;
+  }
+  .embed-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: var(--bg);
+    text-decoration: none;
+    color: var(--text);
+    max-width: 100%;
+  }
+  .embed-card .embed-icon {
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+  .embed-card .embed-info {
+    min-width: 0;
+    flex: 1;
+  }
+  .embed-card .embed-title {
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .embed-card .embed-sub {
+    font-size: 12px;
+    color: var(--text-light);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .embed-card.pdf-card .embed-icon { color: var(--danger); }
+  .embed-card.url-card .embed-icon { color: var(--accent); }
+
+  /* 画像プレビュー(拡大表示) */
+  #image-preview-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 1200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  #image-preview-overlay.show { display: flex; }
+  #image-preview-overlay img {
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 4px;
+  }
+  #placeholder {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-light);
+    font-size: 15px;
+    text-align: center;
+    padding: 20px;
+  }
+
+  /* ===== 色選択パレット ===== */
+  .color-popover {
+    position: fixed;
+    z-index: 1000;
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .color-swatch {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    cursor: pointer;
+  }
+  .color-swatch.selected {
+    border-color: var(--accent);
+    border-width: 3px;
+  }
+  .color-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    background: transparent;
+  }
+
+  /* ===== コンテキストメニュー ===== */
+  .context-menu {
+    position: fixed;
+    z-index: 1100;
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    overflow: hidden;
+    min-width: 180px;
+  }
+  .context-menu button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 12px 16px;
+    background: none;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    font-size: 15px;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .context-menu button:last-child { border-bottom: none; }
+  .context-menu button.danger { color: var(--danger); }
+  .context-menu button:active { background: var(--bg); }
+
+  /* ===== モバイル対応 ===== */
+  @media (max-width: 700px) {
+    #sidebar {
+      width: 100%;
+      min-width: 0;
+    }
+    #editor { display: none; }
+    body.show-editor #sidebar { display: none; }
+    body.show-editor #editor { display: flex; }
+    #back-btn { display: inline-block; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <div id="header-left">
+        <button id="folder-back-btn" title="フォルダ一覧に戻る">&#8592;</button>
+        <h1 id="sidebar-title">フォルダ</h1>
+      </div>
+      <div id="header-actions">
+        <button id="reorder-done-btn">完了</button>
+        <button id="new-folder-btn" class="icon-btn secondary" title="新規フォルダ">&#128193;+</button>
+        <button id="new-btn" class="icon-btn" title="新規メモ">+</button>
+      </div>
+    </div>
+    <div id="search-box">
+      <input type="text" id="search-input" placeholder="検索">
+    </div>
+    <div id="note-list"></div>
+  </div>
+
+  <div id="editor">
+    <div id="editor-toolbar" style="display:none;">
+      <div id="toolbar-top">
+        <button id="back-btn">&#8592; 一覧</button>
+        <span id="updated-at"></span>
+        <button id="delete-btn">削除</button>
+      </div>
+      <div id="ribbon">
+        <div class="ribbon-group">
+          <div class="ribbon-row">
+            <button id="undo-btn" class="ribbon-btn" title="元に戻す">&#8634;</button>
+            <button id="redo-btn" class="ribbon-btn" title="やり直し">&#8635;</button>
+          </div>
+          <div class="ribbon-label">元に戻す</div>
+        </div>
+        <div class="ribbon-group">
+          <div class="ribbon-row">
+            <select id="font-size-select" title="文字サイズ">
+              <option value="1">10</option>
+              <option value="2">13</option>
+              <option value="3" selected>16</option>
+              <option value="4">18</option>
+              <option value="5">24</option>
+              <option value="6">32</option>
+              <option value="7">48</option>
+            </select>
+            <button id="bold-btn" class="ribbon-btn" title="太字"><b>B</b></button>
+            <button id="underline-btn" class="ribbon-btn" title="下線"><u>U</u></button>
+          </div>
+          <div class="ribbon-label">フォント</div>
+        </div>
+        <div class="ribbon-group">
+          <div class="ribbon-row">
+            <button id="color-btn" class="ribbon-btn" title="文字の色">A</button>
+            <button id="highlight-btn" class="ribbon-btn" title="マーカー"><span class="swatch"></span></button>
+            <button id="border-btn" class="ribbon-btn" title="枠線">&#9633;</button>
+          </div>
+          <div class="ribbon-label">スタイル</div>
+        </div>
+        <div class="ribbon-group">
+          <div class="ribbon-row">
+            <button id="insert-btn" class="ribbon-btn" title="挿入">&#128206;</button>
+          </div>
+          <div class="ribbon-label">挿入</div>
+        </div>
+      </div>
+    </div>
+    <input type="file" id="image-file-input" accept="image/*" style="display:none;">
+    <input type="file" id="video-file-input" accept="video/*" style="display:none;">
+    <input type="file" id="pdf-file-input" accept="application/pdf" style="display:none;">
+    <div id="content-input" contenteditable="true" data-placeholder="メモを入力..." style="display:none;"></div>
+    <div id="placeholder">フォルダを選択するか、新しいフォルダ・メモを作成してください</div>
+  </div>
+</div>
+
+<div id="image-preview-overlay">
+  <img id="image-preview-img" src="" alt="">
+</div>
+
+<script>
+const STORAGE_KEY = 'simple_notes_app_data_v1';
+const FOLDERS_KEY = 'simple_notes_app_folders_v1';
+
+let notes = [];
+let folders = [];      // {id, name, parentId, createdAt, color, order}
+let currentView = 'folders'; // 'folders' = フォルダ一覧画面, 'notes' = メモ一覧画面
+let currentFolderId = null; // 'folders'時: 表示中の親フォルダ(null=最上位) / 'notes'時: 表示中のフォルダ(ROOT_IDも可)
+let currentId = null;       // 開いているメモのid
+let saveTimer = null;
+let reorderMode = false;    // 並べ替えモード中か
+
+const ROOT_ID = '__root__'; // フォルダなしメモ用の仮想フォルダID
+
+// 選択可能なカラーパレット
+const FOLDER_COLORS = ['#f0ad4e', '#e25555', '#4a90d9', '#5cb85c', '#9b59b6', '#1abc9c', '#e67e22', '#7f8c8d'];
+const TEXT_COLORS = ['#333333', '#e25555', '#d9534f', '#4a90d9', '#5cb85c', '#9b59b6', '#e67e22', '#1abc9c'];
+const HIGHLIGHT_COLORS = ['#fff59d', '#ffcc80', '#a5d6a7', '#90caf9', '#f48fb1', '#ce93d8', '#80deea', 'transparent'];
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    notes = raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    notes = [];
+  }
+  notes.forEach((n, idx) => {
+    if (n.folderId === undefined) n.folderId = null;
+    if (n.color === undefined) n.color = null;
+    if (n.order === undefined) n.order = n.updatedAt || idx;
+    // 旧バージョン互換: プレーンテキストをHTMLに変換
+    if (n.contentFormat !== 'html') {
+      n.content = escapeHtml(n.content || '').replace(/\n/g, '<br>');
+      n.contentFormat = 'html';
+    }
+  });
+
+  try {
+    const rawF = localStorage.getItem(FOLDERS_KEY);
+    folders = rawF ? JSON.parse(rawF) : [];
+  } catch (e) {
+    folders = [];
+  }
+  folders.forEach((f, idx) => {
+    if (f.color === undefined) f.color = FOLDER_COLORS[0];
+    if (f.order === undefined) f.order = f.createdAt || idx;
+    if (f.parentId === undefined) f.parentId = null;
+  });
+}
+
+function persistNotes() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+}
+function persistFolders() {
+  localStorage.setItem(FOLDERS_KEY, JSON.stringify(folders));
+}
+
+function formatDate(ts) {
+  const d = new Date(ts);
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  const pad = n => String(n).padStart(2, '0');
+  if (sameDay) {
+    return pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  return (d.getMonth()+1) + '/' + d.getDate();
+}
+
+function htmlToPlainLines(html) {
+  const div = document.createElement('div');
+  div.innerHTML = html;
+  // <br>と<div>をプレーンテキストの改行に変換
+  div.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
+  div.querySelectorAll('div, p').forEach(block => {
+    block.insertAdjacentText('beforebegin', '\n');
+  });
+  const text = div.textContent || '';
+  return text.split('\n');
+}
+
+function getPreview(content) {
+  const lines = htmlToPlainLines(content).map(l => l.trim()).filter(l => l !== '');
+  const firstLine = lines[0] || '';
+  const rest = lines.slice(1).join(' ').trim();
+  return rest.substring(0, 60);
+}
+
+function getTitleFromContent(content) {
+  const lines = htmlToPlainLines(content).map(l => l.trim()).filter(l => l !== '');
+  return lines[0] || '無題のメモ';
+}
+
+/* ===================== コンテキストメニュー ===================== */
+
+function closeContextMenu() {
+  const existing = document.querySelector('.context-menu');
+  const overlay = document.querySelector('.context-overlay');
+  if (existing) existing.remove();
+  if (overlay) overlay.remove();
+}
+
+function showContextMenu(x, y, actions) {
+  closeContextMenu();
+  closeColorPopover();
+
+  const overlay = document.createElement('div');
+  overlay.className = 'color-overlay context-overlay';
+  overlay.addEventListener('click', closeContextMenu);
+  overlay.addEventListener('contextmenu', (e) => { e.preventDefault(); closeContextMenu(); });
+
+  const menu = document.createElement('div');
+  menu.className = 'context-menu';
+
+  actions.forEach(a => {
+    const btn = document.createElement('button');
+    btn.textContent = a.label;
+    if (a.danger) btn.classList.add('danger');
+    btn.addEventListener('click', () => {
+      closeContextMenu();
+      a.onClick();
+    });
+    menu.appendChild(btn);
+  });
+
+  document.body.appendChild(overlay);
+  document.body.appendChild(menu);
+
+  // 画面内に収まるように位置調整
+  const rect = menu.getBoundingClientRect();
+  let left = x, top = y;
+  if (left + rect.width > window.innerWidth) left = window.innerWidth - rect.width - 8;
+  if (top + rect.height > window.innerHeight) top = window.innerHeight - rect.height - 8;
+  menu.style.left = Math.max(8, left) + 'px';
+  menu.style.top = Math.max(8, top) + 'px';
+}
+
+/* 長押し検出ユーティリティ */
+function attachLongPress(el, callback) {
+  let pressTimer = null;
+  let startX = 0, startY = 0;
+  let longPressed = false;
+
+  el.addEventListener('touchstart', (e) => {
+    longPressed = false;
+    const touch = e.touches[0];
+    startX = touch.clientX;
+    startY = touch.clientY;
+    pressTimer = setTimeout(() => {
+      longPressed = true;
+      if (navigator.vibrate) navigator.vibrate(15);
+      callback(touch.clientX, touch.clientY);
+    }, 550);
+  }, { passive: true });
+
+  el.addEventListener('touchmove', (e) => {
+    const touch = e.touches[0];
+    if (Math.abs(touch.clientX - startX) > 10 || Math.abs(touch.clientY - startY) > 10) {
+      clearTimeout(pressTimer);
+    }
+  }, { passive: true });
+
+  el.addEventListener('touchend', () => {
+    clearTimeout(pressTimer);
+  });
+
+  el.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    callback(e.clientX, e.clientY);
+  });
+
+  return () => longPressed; // 直後のクリック抑制判定用
+}
+
+/* ===================== レンダリング ===================== */
+
+function renderList() {
+  const listEl = document.getElementById('note-list');
+  const titleEl = document.getElementById('sidebar-title');
+  const backBtn = document.getElementById('folder-back-btn');
+  const newFolderBtn = document.getElementById('new-folder-btn');
+  const newBtn = document.getElementById('new-btn');
+  const reorderDoneBtn = document.getElementById('reorder-done-btn');
+  const query = document.getElementById('search-input').value.trim().toLowerCase();
+
+  reorderDoneBtn.style.display = reorderMode ? 'inline-block' : 'none';
+  newFolderBtn.style.display = reorderMode ? 'none' : 'flex';
+  newBtn.style.display = reorderMode ? 'none' : 'flex';
+
+  // ===== 検索結果画面（常にメモのみを対象） =====
+  if (query) {
+    titleEl.textContent = '検索結果';
+    backBtn.style.display = (currentView !== 'folders' || currentFolderId !== null) ? 'inline-block' : 'none';
+    newFolderBtn.style.display = 'none';
+
+    let filtered = notes.filter(n => htmlToPlainLines(n.content).join('\n').toLowerCase().includes(query));
+    filtered = filtered.slice().sort((a,b) => b.updatedAt - a.updatedAt);
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div id="empty-msg">該当するメモがありません</div>';
+      return;
+    }
+    listEl.innerHTML = '';
+    filtered.forEach(note => {
+      const el = buildNoteListItem(note, query);
+      listEl.appendChild(el);
+    });
+    return;
+  }
+
+  if (currentView === 'folders') {
+    // ===== フォルダ一覧／フォルダ内画面 =====
+    const parentId = currentFolderId; // null = 最上位
+
+    if (parentId === null) {
+      titleEl.textContent = reorderMode ? '並べ替え：フォルダ' : 'フォルダ';
+      backBtn.style.display = 'none';
+    } else {
+      const f = folders.find(f => f.id === parentId);
+      const baseTitle = f ? f.name : 'フォルダ';
+      titleEl.textContent = reorderMode ? ('並べ替え：' + baseTitle) : baseTitle;
+      backBtn.style.display = 'inline-block';
+    }
+    if (reorderMode) newFolderBtn.style.display = 'none';
+
+    const items = [];
+
+    // 未分類（最上位のみ）
+    if (parentId === null) {
+      const uncategorized = notes.filter(n => !n.folderId);
+      const hasRoot = uncategorized.length > 0 || folders.filter(f => f.parentId === null).length === 0;
+      if (hasRoot) {
+        items.push({ kind: 'folder', id: ROOT_ID, name: '未分類', count: uncategorized.length, color: '#999999', order: -Infinity });
+      }
+    }
+
+    // サブフォルダ
+    const childFolders = folders.filter(f => f.parentId === parentId);
+    childFolders.forEach(f => {
+      const noteCount = notes.filter(n => n.folderId === f.id).length;
+      const subCount = folders.filter(sf => sf.parentId === f.id).length;
+      items.push({ kind: 'folder', id: f.id, name: f.name, count: noteCount, subCount, color: f.color || FOLDER_COLORS[0], order: f.order });
+    });
+
+    items.sort((a,b) => a.order - b.order);
+
+    // このフォルダ直下のメモ（最上位の場合は対象外。未分類はROOT_IDから開く）
+    let ownNotes = [];
+    if (parentId !== null) {
+      ownNotes = notes.filter(n => n.folderId === parentId).slice().sort((a,b) => a.order - b.order);
+    }
+
+    if (items.length === 0 && ownNotes.length === 0) {
+      listEl.innerHTML = '<div id="empty-msg">フォルダもメモもありません</div>';
+      return;
+    }
+
+    listEl.innerHTML = '';
+    items.forEach(item => {
+      const el = buildFolderListItem(item);
+      listEl.appendChild(el);
+    });
+
+    if (reorderMode) {
+      enableDragReorder(listEl, 'folder');
+    } else {
+      // フォルダの下にこのフォルダ直下のメモを並べる
+      ownNotes.forEach(note => {
+        const el = buildNoteListItem(note, '');
+        listEl.appendChild(el);
+      });
+    }
+    return;
+  }
+
+  // ===== メモ一覧画面（'未分類'フォルダ） =====
+  backBtn.style.display = 'inline-block';
+  if (!reorderMode) newFolderBtn.style.display = 'flex';
+  let baseTitle = '未分類';
+  titleEl.textContent = reorderMode ? ('並べ替え：' + baseTitle) : baseTitle;
+
+  let filtered = notes.filter(n => !n.folderId);
+  filtered = filtered.slice().sort((a,b) => (a.order - b.order));
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<div id="empty-msg">メモがありません</div>';
+    return;
+  }
+
+  listEl.innerHTML = '';
+  filtered.forEach(note => {
+    const el = buildNoteListItem(note, '');
+    listEl.appendChild(el);
+  });
+
+  if (reorderMode) enableDragReorder(listEl, 'note');
+}
+
+function buildFolderListItem(item) {
+  const el = document.createElement('div');
+  el.className = 'list-item';
+  el.dataset.id = item.id;
+  el.style.borderLeftColor = item.color;
+
+  const handle = document.createElement('span');
+  handle.className = 'drag-handle';
+  handle.innerHTML = '&#9776;';
+  handle.draggable = true;
+
+  const row = document.createElement('div');
+  row.className = 'row';
+
+  const icon = document.createElement('span');
+  icon.className = 'icon folder-icon';
+  icon.innerHTML = '&#128193;';
+  icon.style.color = item.color;
+
+  const title = document.createElement('div');
+  title.className = 'title';
+  title.textContent = item.name;
+
+  const count = document.createElement('div');
+  count.className = 'count';
+  let countText = item.count + '件';
+  if (item.subCount) countText = item.subCount + 'フォルダ・' + countText;
+  count.textContent = countText;
+
+  row.appendChild(handle);
+  row.appendChild(icon);
+  row.appendChild(title);
+  row.appendChild(count);
+  el.appendChild(row);
+
+  if (reorderMode) {
+    el.draggable = true;
+    return el;
+  }
+
+  el.addEventListener('click', () => openFolder(item.id));
+
+  if (item.id !== ROOT_ID) {
+    const checkLong = attachLongPress(el, (x, y) => {
+      showFolderContextMenu(item.id, item.name, x, y);
+    });
+    el.addEventListener('click', (e) => {
+      if (checkLong()) e.stopPropagation();
+    }, true);
+  }
+
+  return el;
+}
+
+function buildNoteListItem(note, query) {
+  const item = document.createElement('div');
+  item.className = 'list-item' + (note.id === currentId ? ' active' : '');
+  item.dataset.id = note.id;
+
+  const handle = document.createElement('span');
+  handle.className = 'drag-handle';
+  handle.innerHTML = '&#9776;';
+
+  const row = document.createElement('div');
+  row.className = 'row';
+
+  const icon = document.createElement('span');
+  icon.className = 'icon';
+  icon.innerHTML = '&#128221;';
+
+  const title = document.createElement('div');
+  title.className = 'title';
+  title.textContent = getTitleFromContent(note.content);
+
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  let metaText = formatDate(note.updatedAt);
+  if (query && note.folderId) {
+    const f = folders.find(f => f.id === note.folderId);
+    if (f) metaText += '  ・  ' + f.name;
+  } else if (query && !note.folderId) {
+    metaText += '  ・  未分類';
+  }
+  meta.textContent = metaText;
+
+  const preview = document.createElement('div');
+  preview.className = 'preview';
+  preview.textContent = getPreview(note.content) || ' ';
+
+  row.appendChild(handle);
+  row.appendChild(icon);
+  row.appendChild(title);
+  item.appendChild(row);
+  item.appendChild(preview);
+  item.appendChild(meta);
+
+  if (reorderMode) {
+    item.draggable = true;
+    return item;
+  }
+
+  item.addEventListener('click', () => openNote(note.id));
+
+  const checkLong = attachLongPress(item, (x, y) => {
+    showNoteContextMenu(note.id, x, y);
+  });
+  item.addEventListener('click', (e) => {
+    if (checkLong()) e.stopPropagation();
+  }, true);
+
+  return item;
+}
+
+/* ===================== ドラッグ＆ドロップ並べ替え ===================== */
+
+function enableDragReorder(listEl, type) {
+  let draggedEl = null;
+
+  listEl.querySelectorAll('.list-item').forEach(el => {
+    el.addEventListener('dragstart', (e) => {
+      draggedEl = el;
+      el.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    el.addEventListener('dragend', () => {
+      el.classList.remove('dragging');
+      listEl.querySelectorAll('.list-item').forEach(x => {
+        x.classList.remove('drag-over-top', 'drag-over-bottom');
+      });
+      draggedEl = null;
+      persistOrder(listEl, type);
+    });
+    el.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (!draggedEl || draggedEl === el) return;
+      const rect = el.getBoundingClientRect();
+      const midpoint = rect.top + rect.height / 2;
+      el.classList.remove('drag-over-top', 'drag-over-bottom');
+      if (e.clientY < midpoint) {
+        el.classList.add('drag-over-top');
+      } else {
+        el.classList.add('drag-over-bottom');
+      }
+    });
+    el.addEventListener('dragleave', () => {
+      el.classList.remove('drag-over-top', 'drag-over-bottom');
+    });
+    el.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (!draggedEl || draggedEl === el) return;
+      const rect = el.getBoundingClientRect();
+      const midpoint = rect.top + rect.height / 2;
+      if (e.clientY < midpoint) {
+        listEl.insertBefore(draggedEl, el);
+      } else {
+        listEl.insertBefore(draggedEl, el.nextSibling);
+      }
+      el.classList.remove('drag-over-top', 'drag-over-bottom');
+    });
+
+    // タッチ端末用: ハンドルからの簡易並べ替え（長押し中はreorderModeなのでdraggable trueになっている）
+  });
+
+  // タッチデバイス向けのシンプルな並べ替え（ロングタップ → 上下移動）
+  let touchDragEl = null;
+  let touchStartY = 0;
+
+  listEl.querySelectorAll('.drag-handle').forEach(handle => {
+    handle.addEventListener('touchstart', (e) => {
+      touchDragEl = handle.closest('.list-item');
+      touchStartY = e.touches[0].clientY;
+      touchDragEl.classList.add('dragging');
+      e.preventDefault();
+    }, { passive: false });
+  });
+
+  listEl.addEventListener('touchmove', (e) => {
+    if (!touchDragEl) return;
+    e.preventDefault();
+    const touch = e.touches[0];
+    const items = Array.from(listEl.querySelectorAll('.list-item'));
+    for (const el of items) {
+      if (el === touchDragEl) continue;
+      const rect = el.getBoundingClientRect();
+      if (touch.clientY > rect.top && touch.clientY < rect.bottom) {
+        const midpoint = rect.top + rect.height / 2;
+        if (touch.clientY < midpoint) {
+          listEl.insertBefore(touchDragEl, el);
+        } else {
+          listEl.insertBefore(touchDragEl, el.nextSibling);
+        }
+        break;
+      }
+    }
+  }, { passive: false });
+
+  listEl.addEventListener('touchend', () => {
+    if (!touchDragEl) return;
+    touchDragEl.classList.remove('dragging');
+    touchDragEl = null;
+    persistOrder(listEl, type);
+  });
+}
+
+function persistOrder(listEl, type) {
+  const ids = Array.from(listEl.querySelectorAll('.list-item')).map(el => el.dataset.id);
+  if (type === 'folder') {
+    ids.forEach((id, idx) => {
+      if (id === ROOT_ID) return; // 未分類は常に先頭扱い
+      const f = folders.find(f => f.id === id);
+      if (f) f.order = idx;
+    });
+    persistFolders();
+  } else {
+    ids.forEach((id, idx) => {
+      const n = notes.find(n => n.id === id);
+      if (n) n.order = idx;
+    });
+    persistNotes();
+  }
+}
+
+/* ===================== コンテキストメニュー（フォルダ／メモ） ===================== */
+
+function showFolderContextMenu(folderId, currentName, x, y) {
+  const f = folders.find(f => f.id === folderId);
+  showContextMenu(x, y, [
+    { label: 'サブフォルダを作成', onClick: () => createSubfolder(folderId) },
+    { label: '名前を変更', onClick: () => renameFolder(folderId, currentName) },
+    { label: '色を変更', onClick: () => openColorPopover(x, y, f ? f.color : FOLDER_COLORS[0], FOLDER_COLORS, (color) => {
+        if (f) { f.color = color; persistFolders(); renderList(); }
+      })
+    },
+    { label: '並べ替え', onClick: () => enterReorderMode() },
+    { label: '削除', danger: true, onClick: () => deleteFolder(folderId, currentName) }
+  ]);
+}
+
+function createSubfolder(parentId) {
+  const name = prompt('サブフォルダ名を入力してください');
+  if (!name || !name.trim()) return;
+  const maxOrder = folders.reduce((m, f) => Math.max(m, f.order || 0), 0);
+  const folder = {
+    id: 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2,8),
+    name: name.trim(),
+    color: FOLDER_COLORS[0],
+    parentId: parentId,
+    createdAt: Date.now(),
+    order: maxOrder + 1
+  };
+  folders.push(folder);
+  persistFolders();
+  // 作成したサブフォルダの親フォルダへ移動して表示
+  currentView = 'folders';
+  currentFolderId = parentId;
+  currentId = null;
+  document.getElementById('search-input').value = '';
+  showPlaceholder(defaultPlaceholderMsg());
+  renderList();
+}
+
+function showNoteContextMenu(noteId, x, y) {
+  showContextMenu(x, y, [
+    { label: '並べ替え', onClick: () => enterReorderMode() },
+    { label: '削除', danger: true, onClick: () => deleteNoteById(noteId) }
+  ]);
+}
+
+function enterReorderMode() {
+  reorderMode = true;
+  document.body.classList.add('reorder-mode');
+  renderList();
+}
+
+function exitReorderMode() {
+  reorderMode = false;
+  document.body.classList.remove('reorder-mode');
+  renderList();
+}
+
+function renameFolder(folderId, currentName) {
+  const name = prompt('新しいフォルダ名を入力してください', currentName);
+  if (name === null) return;
+  if (!name.trim()) return;
+  const f = folders.find(f => f.id === folderId);
+  if (f) {
+    f.name = name.trim();
+    persistFolders();
+    renderList();
+  }
+}
+
+function deleteFolder(folderId, currentName) {
+  // 削除対象フォルダ自身とすべての子孫フォルダIDを収集
+  function collectDescendants(id, acc) {
+    acc.push(id);
+    folders.filter(f => f.parentId === id).forEach(f => collectDescendants(f.id, acc));
+    return acc;
+  }
+  const targetIds = collectDescendants(folderId, []);
+  const subFolderCount = targetIds.length - 1;
+
+  const noteCount = notes.filter(n => targetIds.includes(n.folderId)).length;
+  let msg = 'フォルダ「' + currentName + '」を削除しますか？';
+  if (subFolderCount > 0) msg += '\n中の' + subFolderCount + '個のサブフォルダも削除されます。';
+  if (noteCount > 0) msg += '\n中の' + noteCount + '件のメモは「未分類」に移動します。';
+  msg += '\n\nこの操作は取り消せません。';
+  if (!confirm(msg)) return;
+
+  notes.forEach(n => { if (targetIds.includes(n.folderId)) n.folderId = null; });
+  persistNotes();
+
+  // 現在表示中のフォルダが削除対象（またはその子孫）の場合は一覧へ戻る
+  const wasInside = (currentView === 'folders' && currentFolderId !== null && targetIds.includes(currentFolderId));
+  const targetParentId = folders.find(f => f.id === folderId)?.parentId ?? null;
+
+  folders = folders.filter(f => !targetIds.includes(f.id));
+  persistFolders();
+
+  if (wasInside) {
+    currentFolderId = targetParentId;
+    currentView = 'folders';
+    currentId = null;
+    showPlaceholder(defaultPlaceholderMsg());
+  }
+  renderList();
+}
+
+function deleteNoteById(noteId) {
+  if (!confirm('このメモを削除しますか？\nこの操作は取り消せません。')) return;
+  notes = notes.filter(n => n.id !== noteId);
+  persistNotes();
+  if (currentId === noteId) {
+    currentId = null;
+    showPlaceholder(defaultPlaceholderMsg());
+  }
+  renderList();
+}
+
+/* ===================== 色選択ポップオーバー ===================== */
+
+function closeColorPopover() {
+  const existing = document.querySelector('.color-popover');
+  const overlay = document.querySelector('.color-overlay.color-overlay-pop');
+  if (existing) existing.remove();
+  if (overlay) overlay.remove();
+}
+
+function openColorPopover(x, y, currentColor, colors, onSelect) {
+  closeColorPopover();
+  closeContextMenu();
+
+  const overlay = document.createElement('div');
+  overlay.className = 'color-overlay color-overlay-pop';
+  overlay.addEventListener('click', closeColorPopover);
+
+  const pop = document.createElement('div');
+  pop.className = 'color-popover';
+
+  colors.forEach(color => {
+    const sw = document.createElement('div');
+    sw.className = 'color-swatch' + (color === currentColor ? ' selected' : '');
+    sw.style.background = color === 'transparent' ? '#fff' : color;
+    if (color === 'transparent') {
+      sw.style.position = 'relative';
+      sw.title = 'マーカーなし';
+      sw.innerHTML = '<svg viewBox="0 0 32 32" width="100%" height="100%" style="position:absolute;top:0;left:0;"><line x1="6" y1="6" x2="26" y2="26" stroke="#e25555" stroke-width="3"/><line x1="26" y1="6" x2="6" y2="26" stroke="#e25555" stroke-width="3"/></svg>';
+    }
+    sw.addEventListener('click', () => {
+      closeColorPopover();
+      onSelect(color);
+    });
+    pop.appendChild(sw);
+  });
+
+  document.body.appendChild(overlay);
+  document.body.appendChild(pop);
+
+  const rect = pop.getBoundingClientRect();
+  let left = x, top = y;
+  if (left + rect.width > window.innerWidth) left = window.innerWidth - rect.width - 8;
+  if (top + rect.height > window.innerHeight) top = window.innerHeight - rect.height - 8;
+  pop.style.left = Math.max(8, left) + 'px';
+  pop.style.top = Math.max(8, top) + 'px';
+}
+
+/* ===================== フォルダ操作 ===================== */
+
+function openFolder(folderId) {
+  currentId = null;
+  document.getElementById('search-input').value = '';
+
+  if (folderId === ROOT_ID) {
+    currentView = 'notes';
+    currentFolderId = ROOT_ID;
+    showPlaceholder('左上の「+」から新しいメモを作成してください');
+  } else {
+    currentView = 'folders';
+    currentFolderId = folderId;
+    showPlaceholder('左上の「+」から新しいフォルダ・メモを作成してください');
+  }
+  renderList();
+}
+
+function backToFolders() {
+  currentId = null;
+  document.getElementById('search-input').value = '';
+
+  if (currentView === 'notes') {
+    // 未分類画面から最上位フォルダ一覧へ
+    currentView = 'folders';
+    currentFolderId = null;
+  } else if (currentFolderId !== null) {
+    const f = folders.find(f => f.id === currentFolderId);
+    currentFolderId = f ? f.parentId : null;
+  }
+  showPlaceholder(currentFolderId === null && currentView === 'folders'
+    ? 'フォルダを選択するか、新しいフォルダ・メモを作成してください'
+    : '左上の「+」から新しいフォルダ・メモを作成してください');
+  renderList();
+}
+
+function createFolder() {
+  const name = prompt('フォルダ名を入力してください');
+  if (!name || !name.trim()) return;
+  const parentId = (currentView === 'folders') ? currentFolderId : null;
+  const maxOrder = folders.reduce((m, f) => Math.max(m, f.order || 0), 0);
+  const folder = {
+    id: 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2,8),
+    name: name.trim(),
+    color: FOLDER_COLORS[0],
+    parentId: parentId,
+    createdAt: Date.now(),
+    order: maxOrder + 1
+  };
+  folders.push(folder);
+  persistFolders();
+
+  if (currentView === 'notes') {
+    // 未分類画面から作成した場合はフォルダ一覧（最上位）に戻って確認できるようにする
+    currentView = 'folders';
+    currentFolderId = null;
+    currentId = null;
+    showPlaceholder('左上の「+」から新しいフォルダ・メモを作成してください');
+  }
+
+  renderList();
+}
+
+/* ===================== メモ操作 ===================== */
+
+function openNote(id) {
+  currentId = id;
+  const note = notes.find(n => n.id === id);
+  if (!note) return;
+
+  document.getElementById('placeholder').style.display = 'none';
+  document.getElementById('editor-toolbar').style.display = 'flex';
+  const contentInput = document.getElementById('content-input');
+  contentInput.style.display = 'block';
+
+  contentInput.innerHTML = note.content;
+  updateTimestampLabel(note.updatedAt);
+
+  // Undo/Redo履歴をリセット
+  undoStack = [contentInput.innerHTML];
+  redoStack = [];
+  updateUndoRedoButtons();
+
+  renderList();
+
+  if (window.innerWidth <= 700) {
+    document.body.classList.add('show-editor');
+  }
+  contentInput.focus();
+}
+
+function updateTimestampLabel(ts) {
+  const d = new Date(ts);
+  const pad = n => String(n).padStart(2, '0');
+  document.getElementById('updated-at').textContent =
+    '更新: ' + d.getFullYear() + '/' + pad(d.getMonth()+1) + '/' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+function createNote() {
+  let folderId;
+  if (currentView === 'notes') {
+    // 未分類画面
+    folderId = null;
+  } else {
+    // フォルダ一覧/フォルダ内画面: currentFolderId(null=最上位=未分類)
+    folderId = currentFolderId;
+  }
+  const maxOrder = notes.reduce((m, n) => Math.max(m, n.order || 0), 0);
+  const note = {
+    id: 'n_' + Date.now() + '_' + Math.random().toString(36).slice(2,8),
+    content: '',
+    contentFormat: 'html',
+    folderId: folderId,
+    color: null,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    order: maxOrder + 1
+  };
+  notes.push(note);
+  persistNotes();
+
+  if (currentView === 'folders' && currentFolderId === null) {
+    // 最上位で作成した場合は未分類画面へ
+    currentView = 'notes';
+    currentFolderId = ROOT_ID;
+  }
+  document.getElementById('search-input').value = '';
+  openNote(note.id);
+}
+
+function defaultPlaceholderMsg() {
+  if (currentView === 'folders' && currentFolderId === null) {
+    return 'フォルダを選択するか、新しいフォルダ・メモを作成してください';
+  }
+  return '左上の「+」から新しいフォルダ・メモを作成してください';
+}
+
+function deleteCurrentNote() {
+  if (!currentId) return;
+  if (!confirm('このメモを削除しますか？\nこの操作は取り消せません。')) return;
+  notes = notes.filter(n => n.id !== currentId);
+  persistNotes();
+  currentId = null;
+  showPlaceholder(defaultPlaceholderMsg());
+  renderList();
+}
+
+function showPlaceholder(msg) {
+  document.getElementById('placeholder').textContent = msg;
+  document.getElementById('placeholder').style.display = 'flex';
+  document.getElementById('editor-toolbar').style.display = 'none';
+  document.getElementById('content-input').style.display = 'none';
+  document.body.classList.remove('show-editor');
+}
+
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveCurrentNote, 300);
+}
+
+function saveCurrentNote() {
+  if (!currentId) return;
+  const note = notes.find(n => n.id === currentId);
+  if (!note) return;
+  note.content = cleanContentHtml(document.getElementById('content-input').innerHTML);
+  note.contentFormat = 'html';
+  note.updatedAt = Date.now();
+  persistNotes();
+  updateTimestampLabel(note.updatedAt);
+  renderList();
+}
+
+// 保存用にHTMLを整形: タイピング色用のゼロ幅スペースのうち、
+// 既に通常のテキストが入力された span は \u200b のみを除去する。
+// 中身が \u200b のままのspan（未入力で離脱した場合）は丸ごと除去する。
+function cleanContentHtml(html) {
+  const div = document.createElement('div');
+  div.innerHTML = html;
+  div.querySelectorAll('span[data-typing-color]').forEach(span => {
+    const text = span.textContent;
+    if (text === '\u200b' || text === '') {
+      span.remove();
+    } else if (text.indexOf('\u200b') !== -1) {
+      span.textContent = text.replace(/\u200b/g, '');
+      span.removeAttribute('data-typing-color');
+    } else {
+      span.removeAttribute('data-typing-color');
+    }
+  });
+  // 罫線セル: テキストが入力された後はゼロ幅スペースだけを除去し、
+  // 罫線が無くなった空セルは丸ごと除去する
+  div.querySelectorAll('span.cell-border').forEach(span => {
+    const hasBorder = span.classList.contains('cb-top') || span.classList.contains('cb-bottom') ||
+                       span.classList.contains('cb-left') || span.classList.contains('cb-right');
+    const text = span.textContent;
+    if (!hasBorder) {
+      while (span.firstChild) span.parentNode.insertBefore(span.firstChild, span);
+      span.remove();
+      return;
+    }
+    if (span.classList.contains('cb-empty') && text.indexOf('\u200b') !== -1 && text !== '\u200b') {
+      // 入力があったら空セル用クラスとゼロ幅スペースを除去
+      span.classList.remove('cb-empty');
+      span.textContent = text.replace(/\u200b/g, '');
+    }
+  });
+  return div.innerHTML;
+}
+
+/* ===================== イベント登録 ===================== */
+document.getElementById('new-btn').addEventListener('click', createNote);
+document.getElementById('new-folder-btn').addEventListener('click', createFolder);
+document.getElementById('delete-btn').addEventListener('click', deleteCurrentNote);
+document.getElementById('content-input').addEventListener('input', scheduleSave);
+document.getElementById('search-input').addEventListener('input', renderList);
+document.getElementById('folder-back-btn').addEventListener('click', backToFolders);
+document.getElementById('reorder-done-btn').addEventListener('click', exitReorderMode);
+document.getElementById('back-btn').addEventListener('click', () => {
+  document.body.classList.remove('show-editor');
+});
+document.getElementById('color-btn').addEventListener('click', (e) => {
+  const editor = document.getElementById('content-input');
+  if (!restoreSelection()) { editor.focus(); return; }
+
+  const rect = e.target.getBoundingClientRect();
+  openColorPopover(rect.left, rect.bottom + 6, TEXT_COLORS[0], TEXT_COLORS, (color) => {
+    restoreSelection();
+    applyForeColorToCursorOrSelection(color);
+    editor.focus();
+    scheduleSave();
+  });
+});
+
+// 選択範囲があればそこに、無ければカーソル位置以降の入力に文字色を適用する
+function applyForeColorToCursorOrSelection(color) {
+  const editor = document.getElementById('content-input');
+  if (savedSelectionRange && !savedSelectionRange.collapsed) {
+    document.execCommand('foreColor', false, color);
+    return;
+  }
+  // カーソル位置にゼロ幅のspanを挿入し、以降の入力色を設定する
+  const sel = window.getSelection();
+  if (sel.rangeCount === 0) return;
+  const range = sel.getRangeAt(0);
+
+  const span = document.createElement('span');
+  span.style.color = color;
+  span.setAttribute('data-typing-color', '1');
+  // ゼロ幅スペースでスタイルを保持しつつカーソルを内側に置けるようにする
+  span.appendChild(document.createTextNode('\u200b'));
+
+  range.insertNode(span);
+
+  const newRange = document.createRange();
+  newRange.setStart(span.firstChild, 1);
+  newRange.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(newRange);
+  savedSelectionRange = newRange.cloneRange();
+}
+
+/* ===================== マーカー・下線 ===================== */
+
+let savedSelectionRange = null;
+
+function saveSelection() {
+  const sel = window.getSelection();
+  if (sel.rangeCount > 0) {
+    const range = sel.getRangeAt(0);
+    const editor = document.getElementById('content-input');
+    if (editor.contains(range.commonAncestorContainer)) {
+      savedSelectionRange = range.cloneRange();
+    }
+  }
+}
+
+function restoreSelection() {
+  if (!savedSelectionRange) return false;
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(savedSelectionRange);
+  return true;
+}
+
+document.getElementById('content-input').addEventListener('keyup', saveSelection);
+document.getElementById('content-input').addEventListener('mouseup', saveSelection);
+document.getElementById('content-input').addEventListener('touchend', saveSelection);
+
+document.getElementById('content-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    document.execCommand('insertLineBreak');
+    scheduleSave();
+  }
+});
+
+document.getElementById('highlight-btn').addEventListener('click', (e) => {
+  const editor = document.getElementById('content-input');
+  if (!restoreSelection()) { editor.focus(); return; }
+  if (savedSelectionRange.collapsed) { editor.focus(); return; }
+
+  const rect = e.target.getBoundingClientRect();
+  openColorPopover(rect.left, rect.bottom + 6, '#fff59d', HIGHLIGHT_COLORS, (color) => {
+    restoreSelection();
+    if (color === 'transparent') {
+      // マーカー解除: 選択範囲内のmarkを解除
+      document.execCommand('hiliteColor', false, 'transparent');
+    } else {
+      document.execCommand('hiliteColor', false, color);
+    }
+    editor.focus();
+    scheduleSave();
+  });
+});
+
+document.getElementById('underline-btn').addEventListener('click', () => {
+  const editor = document.getElementById('content-input');
+  if (!restoreSelection()) { editor.focus(); return; }
+  if (savedSelectionRange.collapsed) { editor.focus(); return; }
+  document.execCommand('underline');
+  editor.focus();
+  scheduleSave();
+});
+
+document.getElementById('bold-btn').addEventListener('click', () => {
+  const editor = document.getElementById('content-input');
+  if (!restoreSelection()) { editor.focus(); return; }
+  if (savedSelectionRange.collapsed) { editor.focus(); return; }
+  document.execCommand('bold');
+  editor.focus();
+  scheduleSave();
+});
+
+document.getElementById('font-size-select').addEventListener('change', (e) => {
+  const editor = document.getElementById('content-input');
+  if (!restoreSelection()) { editor.focus(); return; }
+  if (savedSelectionRange.collapsed) { editor.focus(); return; }
+  document.execCommand('fontSize', false, e.target.value);
+  editor.focus();
+  scheduleSave();
+});
+
+document.getElementById('border-btn').addEventListener('click', (e) => {
+  const editor = document.getElementById('content-input');
+  if (!restoreSelection()) { editor.focus(); return; }
+  saveSelection();
+
+  const rect = e.target.getBoundingClientRect();
+  showContextMenu(rect.left, rect.bottom + 6, [
+    { label: '⬆ 上罫線', onClick: () => toggleCellBorder('top') },
+    { label: '⬇ 下罫線', onClick: () => toggleCellBorder('bottom') },
+    { label: '⬅ 左罫線', onClick: () => toggleCellBorder('left') },
+    { label: '➡ 右罫線', onClick: () => toggleCellBorder('right') },
+    { label: '⬛ 外枠（全方向）', onClick: () => toggleCellBorder('all') },
+    { label: '◻ 罫線なし', onClick: () => toggleCellBorder('none') }
+  ]);
+});
+
+function getOrWrapCellBorder(range, editor) {
+  // 選択範囲が既にcell-border内かどうかを確認
+  let node = range.commonAncestorContainer;
+  while (node && node !== editor) {
+    if (node.nodeType === 1 && node.classList && node.classList.contains('cell-border')) {
+      return node;
+    }
+    node = node.parentNode;
+  }
+  // 新規にラップする
+  const span = document.createElement('span');
+  span.className = 'cell-border';
+  if (range.collapsed) {
+    // 文字選択がない場合：空のセルを作成（ゼロ幅スペースでカーソル位置を保持）
+    span.classList.add('cb-empty');
+    span.appendChild(document.createTextNode('\u200b'));
+    range.insertNode(span);
+  } else {
+    const contents = range.extractContents();
+    span.appendChild(contents);
+    range.insertNode(span);
+  }
+  return span;
+}
+
+function isCellEmpty(span) {
+  return span.textContent === '\u200b' || span.textContent === '';
+}
+
+
+function toggleCellBorder(side) {
+  const editor = document.getElementById('content-input');
+  restoreSelection();
+  const sel = window.getSelection();
+  if (sel.rangeCount === 0) return;
+  const range = sel.getRangeAt(0);
+
+  const span = getOrWrapCellBorder(range, editor);
+
+  if (side === 'none') {
+    span.classList.remove('cb-top', 'cb-bottom', 'cb-left', 'cb-right');
+    // どの辺も無ければラップを解除
+    if (!span.classList.contains('cb-top') && !span.classList.contains('cb-bottom') &&
+        !span.classList.contains('cb-left') && !span.classList.contains('cb-right')) {
+      while (span.firstChild) span.parentNode.insertBefore(span.firstChild, span);
+      span.remove();
+    }
+  } else if (side === 'all') {
+    const allOn = ['cb-top','cb-bottom','cb-left','cb-right'].every(c => span.classList.contains(c));
+    if (allOn) {
+      span.classList.remove('cb-top','cb-bottom','cb-left','cb-right');
+      while (span.firstChild) span.parentNode.insertBefore(span.firstChild, span);
+      span.remove();
+    } else {
+      span.classList.add('cb-top','cb-bottom','cb-left','cb-right');
+    }
+  } else {
+    const cls = 'cb-' + side;
+    span.classList.toggle(cls);
+    if (!span.classList.contains('cb-top') && !span.classList.contains('cb-bottom') &&
+        !span.classList.contains('cb-left') && !span.classList.contains('cb-right')) {
+      while (span.firstChild) span.parentNode.insertBefore(span.firstChild, span);
+      span.remove();
+    }
+  }
+
+  const after = document.createRange();
+  if (span.parentNode) {
+    if (span.classList.contains('cb-empty') && isCellEmpty(span)) {
+      // 空セルの場合はカーソルをセル内部（ゼロ幅スペースの後）に置く
+      after.setStart(span.firstChild, span.firstChild.length);
+    } else {
+      after.setStartAfter(span);
+    }
+  } else {
+    after.selectNodeContents(editor);
+    after.collapse(false);
+  }
+  after.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(after);
+  savedSelectionRange = after.cloneRange();
+
+  editor.focus();
+  scheduleSave();
+}
+
+/* ===================== 元に戻す・やり直し（履歴管理） ===================== */
+
+let undoStack = [];
+let redoStack = [];
+let isApplyingHistory = false;
+let historyDebounceTimer = null;
+
+function pushHistory() {
+  if (isApplyingHistory) return;
+  const editor = document.getElementById('content-input');
+  const html = editor.innerHTML;
+  if (undoStack.length > 0 && undoStack[undoStack.length - 1] === html) return;
+  undoStack.push(html);
+  if (undoStack.length > 50) undoStack.shift();
+  redoStack = [];
+  updateUndoRedoButtons();
+}
+
+function scheduleHistoryPush() {
+  clearTimeout(historyDebounceTimer);
+  historyDebounceTimer = setTimeout(pushHistory, 400);
+}
+
+function updateUndoRedoButtons() {
+  document.getElementById('undo-btn').disabled = undoStack.length <= 1;
+  document.getElementById('redo-btn').disabled = redoStack.length === 0;
+}
+
+function restoreSelectionAfterHistory() {
+  const editor = document.getElementById('content-input');
+  const range = document.createRange();
+  range.selectNodeContents(editor);
+  range.collapse(false);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+  savedSelectionRange = range.cloneRange();
+}
+
+document.getElementById('undo-btn').addEventListener('click', () => {
+  if (undoStack.length <= 1) return;
+  const editor = document.getElementById('content-input');
+  clearTimeout(historyDebounceTimer);
+  redoStack.push(undoStack.pop());
+  isApplyingHistory = true;
+  editor.innerHTML = undoStack[undoStack.length - 1];
+  isApplyingHistory = false;
+  restoreSelectionAfterHistory();
+  editor.focus();
+  updateUndoRedoButtons();
+  saveCurrentNote();
+});
+
+document.getElementById('redo-btn').addEventListener('click', () => {
+  if (redoStack.length === 0) return;
+  const editor = document.getElementById('content-input');
+  clearTimeout(historyDebounceTimer);
+  const html = redoStack.pop();
+  undoStack.push(html);
+  isApplyingHistory = true;
+  editor.innerHTML = html;
+  isApplyingHistory = false;
+  restoreSelectionAfterHistory();
+  editor.focus();
+  updateUndoRedoButtons();
+  saveCurrentNote();
+});
+
+document.getElementById('content-input').addEventListener('input', scheduleHistoryPush);
+
+document.getElementById('content-input').addEventListener('keydown', (e) => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+    e.preventDefault();
+    document.getElementById('undo-btn').click();
+  } else if (mod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
+    e.preventDefault();
+    document.getElementById('redo-btn').click();
+  }
+});
+
+/* ===================== 写真・動画・PDF・URLの挿入 ===================== */
+
+const MAX_FILE_BYTES = 8 * 1024 * 1024; // 8MB目安（localStorage容量の都合）
+
+function insertNodeAtCursor(node) {
+  const editor = document.getElementById('content-input');
+  editor.focus();
+  if (savedSelectionRange) {
+    restoreSelection();
+  }
+  let sel = window.getSelection();
+  let range;
+  if (sel.rangeCount > 0 && editor.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+    range = sel.getRangeAt(0);
+  } else {
+    range = document.createRange();
+    range.selectNodeContents(editor);
+    range.collapse(false);
+  }
+  range.deleteContents();
+  range.insertNode(node);
+
+  // 挿入後にカーソルを後ろへ
+  const after = document.createRange();
+  after.setStartAfter(node);
+  after.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(after);
+  savedSelectionRange = after.cloneRange();
+
+  scheduleSave();
+}
+
+function readFileAsDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function formatFileSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+  return (bytes/(1024*1024)).toFixed(1) + ' MB';
+}
+
+async function handleFileInsert(file, kind) {
+  if (!file) return;
+  if (file.size > MAX_FILE_BYTES) {
+    alert('ファイルサイズが大きすぎます（' + formatFileSize(file.size) + '）。\n8MB以下のファイルを選択してください。');
+    return;
+  }
+  let dataUrl;
+  try {
+    dataUrl = await readFileAsDataURL(file);
+  } catch (e) {
+    alert('ファイルの読み込みに失敗しました。');
+    return;
+  }
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'embed-block';
+  wrapper.contentEditable = 'false';
+
+  if (kind === 'image') {
+    const img = document.createElement('img');
+    img.className = 'embed-image';
+    img.src = dataUrl;
+    img.alt = file.name || '画像';
+    wrapper.appendChild(img);
+  } else if (kind === 'video') {
+    const video = document.createElement('video');
+    video.className = 'embed-video';
+    video.controls = true;
+    video.src = dataUrl;
+    wrapper.appendChild(video);
+  } else if (kind === 'pdf') {
+    const link = document.createElement('a');
+    link.className = 'embed-card pdf-card';
+    link.href = dataUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.download = file.name || 'document.pdf';
+    link.innerHTML =
+      '<span class="embed-icon">&#128196;</span>' +
+      '<span class="embed-info">' +
+        '<span class="embed-title">' + escapeHtml(file.name || 'PDF') + '</span>' +
+        '<span class="embed-sub">PDF・' + formatFileSize(file.size) + '</span>' +
+      '</span>';
+    wrapper.appendChild(link);
+  }
+
+  insertNodeAtCursor(wrapper);
+  // 改行を挿入して続けて入力しやすくする
+  insertNodeAtCursor(document.createElement('br'));
+}
+
+function insertUrl(rawUrl) {
+  let url = rawUrl.trim();
+  if (!url) return;
+  if (!/^https?:\/\//i.test(url)) {
+    url = 'https://' + url;
+  }
+  let host = url;
+  try {
+    host = new URL(url).hostname;
+  } catch (e) {}
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'embed-block';
+  wrapper.contentEditable = 'false';
+
+  const link = document.createElement('a');
+  link.className = 'embed-card url-card';
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.innerHTML =
+    '<span class="embed-icon">&#128279;</span>' +
+    '<span class="embed-info">' +
+      '<span class="embed-title">' + escapeHtml(host) + '</span>' +
+      '<span class="embed-sub">' + escapeHtml(url) + '</span>' +
+    '</span>';
+  wrapper.appendChild(link);
+
+  insertNodeAtCursor(wrapper);
+  insertNodeAtCursor(document.createElement('br'));
+}
+
+document.getElementById('image-file-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  handleFileInsert(file, 'image');
+  e.target.value = '';
+});
+document.getElementById('video-file-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  handleFileInsert(file, 'video');
+  e.target.value = '';
+});
+document.getElementById('pdf-file-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  handleFileInsert(file, 'pdf');
+  e.target.value = '';
+});
+
+document.getElementById('insert-btn').addEventListener('click', (e) => {
+  saveSelection();
+  const rect = e.target.getBoundingClientRect();
+  showContextMenu(rect.left, rect.bottom + 6, [
+    { label: '📷 写真', onClick: () => document.getElementById('image-file-input').click() },
+    { label: '🎬 動画', onClick: () => document.getElementById('video-file-input').click() },
+    { label: '📄 PDF', onClick: () => document.getElementById('pdf-file-input').click() },
+    { label: '🔗 URL', onClick: () => {
+        const url = prompt('挿入するURLを入力してください');
+        if (url) insertUrl(url);
+      }
+    }
+  ]);
+});
+
+// クリップボードから画像を貼り付け
+document.getElementById('content-input').addEventListener('paste', (e) => {
+  const items = e.clipboardData && e.clipboardData.items;
+  if (!items) return;
+
+  for (const item of items) {
+    if (item.type && item.type.startsWith('image/')) {
+      e.preventDefault();
+      const file = item.getAsFile();
+      if (file) handleFileInsert(file, 'image');
+      return;
+    }
+  }
+
+  // テキストの貼り付け：URLのみの場合はカードとして挿入
+  const text = (e.clipboardData.getData('text/plain') || '').trim();
+  if (text && /^https?:\/\/\S+$/i.test(text) && !text.includes(' ') && !text.includes('\n')) {
+    e.preventDefault();
+    insertUrl(text);
+  }
+});
+
+// 画像クリックで拡大表示
+document.getElementById('content-input').addEventListener('click', (e) => {
+  if (e.target.classList && e.target.classList.contains('embed-image')) {
+    const overlay = document.getElementById('image-preview-overlay');
+    document.getElementById('image-preview-img').src = e.target.src;
+    overlay.classList.add('show');
+  }
+});
+document.getElementById('image-preview-overlay').addEventListener('click', () => {
+  document.getElementById('image-preview-overlay').classList.remove('show');
+});
+
+/* ===================== 初期化 ===================== */
+loadData();
+renderList();
+
+/* ===================== オフライン対応（PWA） =====================
+   sw.js と manifest.json を同じフォルダに置いてサーバー経由で開いた場合のみ、
+   Service Workerを登録してオフライン対応を有効化する。
+   （file:// で直接開いた場合やiOS Safariのblob URLはService Workerに対応していないため、
+   サーバー経由（GitHub Pagesなど）で配信することが前提）
+*/
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch((err) => {
+      console.warn('Service Worker registration failed:', err);
+    });
+  });
+}
+
+</script>
+</body>
+</html>
